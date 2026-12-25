@@ -1,0 +1,13 @@
+{
+  "repo_url": "https://github.com/OWNER/REPO",
+  "questions": [
+    {
+      "question": "TODO: ask it the way a newcomer would, without copying identifier names from the code",
+      "expected_files": ["path/from/repo/root/file.py"]
+    },
+    {
+      "question": "TODO: a question whose answer needs two files (list both)",
+      "expected_files": ["src/a.py", "src/b.py"]
+    }
+  ]
+}

@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RepoCompass</title>
+<meta name="description" content="Ask questions about any public GitHub repository and find a good first issue that fits your skills. Every answer points to the files it came from.">
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&display=swap">
+<style>
+:root {
+  --paper: #F5F6F1;
+  --surface: #FFFFFF;
+  --ink: #1B2430;
+  --slate: #566272;
+  --rule: #D5D9CF;
+  --edge: #8F988A;
+  --route: #0F766E;
+  --route-ink: #0B5F58;
+  --marker: #FFE066;
+  --marker-solid: #FFE066;
+  --danger: #9B2C2C;
+  --danger-bg: #FBEDEA;
+  --serif: "Literata", Georgia, "Times New Roman", serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --rail: 2.5rem;
+  --rx: 0.71875rem; /* x position of the rail's centre line, inside the gutter */
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0F151C;
+    --surface: #161E27;
+    --ink: #E7EBEF;
+    --slate: #9AA6B4;
+    --rule: #27323D;
+    --edge: #5A6A7A;
+    --route: #4FD1C5;
+    --route-ink: #7FE0D6;
+    --marker: rgba(242, 201, 76, 0.38);
+    --marker-solid: #F2C94C;
+    --danger: #F2A8A0;
+    --danger-bg: #2A1B1B;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 1.0625rem/1.65 var(--serif);
+}
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+:focus-visible { outline: 3px solid var(--route); outline-offset: 2px; }
+
+.page { max-width: 46rem; margin: 0 auto; padding: 1.25rem 1rem 4rem; }
+@media (min-width: 40rem) { .page { padding: 1.75rem 1.5rem 6rem; } }
+
+/* ---------- top bar ---------- */
+.top { display: flex; justify-content: space-between; align-items: center; padding-bottom: 2.25rem; }
+.brand {
+  display: inline-flex; align-items: center; gap: 0.5rem; color: var(--ink);
+  font: 600 1.0625rem var(--serif); letter-spacing: -0.01em; text-decoration: none;
+}
+.brand .mark { color: var(--route); flex: none; }
+.link-btn {
+  background: none; border: 0; padding: 0.5rem 0; font: inherit; font-size: 0.9375rem;
+  color: var(--route-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+
+/* ---------- the rail: the page is a commit graph ---------- */
+.log { position: relative; padding-left: var(--rail); }
+.log::before {
+  content: ""; position: absolute; left: calc(var(--rx) - 1px); top: 0.9rem; bottom: 0; width: 2px;
+  background: linear-gradient(var(--rule) 88%, transparent);
+}
+.node { position: relative; }
+.node::before {
+  content: ""; position: absolute; top: 0.5rem; left: calc(var(--rx) - var(--rail) - 0.46875rem);
+  width: 0.9375rem; height: 0.9375rem; border-radius: 50%;
+  background: var(--paper); border: 2px solid var(--route);
+}
+.node.head::before { background: var(--route); }
+.node.head { padding-bottom: 2.5rem; }
+.node.entry { padding: 2.25rem 0 0.5rem; scroll-margin-top: 1rem; }
+.node.entry::before { top: 2.75rem; }
+.node.entry + .node.entry { border-top: 1px solid var(--rule); margin-top: 1.75rem; }
+.node.entry + .node.entry::before { top: 2.75rem; }
+
+/* ---------- hero + form ---------- */
+h1 {
+  margin: 0 0 1rem; max-width: 20ch;
+  font: 600 clamp(2rem, 6.5vw, 3.1rem)/1.08 var(--serif); letter-spacing: -0.02em;
+}
+.lede { margin: 0 0 2rem; max-width: 34rem; color: var(--slate); }
+
+.field { margin: 0 0 1.25rem; }
+label, .label { display: block; margin-bottom: 0.4rem; font-size: 0.9375rem; font-weight: 600; }
+.optional { color: var(--slate); font-weight: 400; }
+.hint { margin: 0.4rem 0 0; color: var(--slate); font-size: 0.875rem; line-height: 1.5; }
+
+input[type="text"], input[type="password"], textarea, .tags {
+  width: 100%; min-height: 2.75rem; padding: 0.65rem 0.8rem;
+  font: inherit; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--edge); border-radius: 6px;
+}
+input::placeholder, textarea::placeholder { color: var(--slate); opacity: 0.85; }
+.code-input { font-family: var(--mono); font-size: 0.9375rem; }
+textarea { min-height: 5.75rem; resize: vertical; line-height: 1.5; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem 0.5rem; align-items: center; margin-top: 0.6rem; }
+.chip {
+  min-height: 2rem; padding: 0.25rem 0.6rem; color: var(--ink); background: none;
+  font: 400 0.875rem var(--mono); border: 1px solid var(--edge); border-radius: 4px; cursor: pointer;
+}
+.chip:hover { color: var(--route-ink); border-color: var(--route); }
+.chip .dot {
+  display: inline-block; width: 0.5rem; height: 0.5rem; margin-right: 0.45rem;
+  border-radius: 50%; background: var(--route);
+}
+.starters .chip { font: 400 0.9rem var(--serif); }
+
+.tags { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; padding: 0.4rem 0.5rem; }
+.tags:focus-within { outline: 3px solid var(--route); outline-offset: 2px; }
+.tags input {
+  flex: 1 1 9rem; min-width: 7rem; min-height: 2rem; padding: 0.25rem; font: inherit;
+  color: var(--ink); background: none; border: 0;
+}
+.tags input:focus-visible { outline: none; }
+.tag {
+  display: inline-flex; gap: 0.2rem; align-items: center; padding: 0.15rem 0.15rem 0.15rem 0.55rem;
+  font: 400 0.875rem var(--mono); background: var(--paper); border: 1px solid var(--edge); border-radius: 4px;
+}
+.tag button {
+  padding: 0.1rem 0.35rem; color: var(--slate); font-size: 1.05rem; line-height: 1;
+  background: none; border: 0; border-radius: 3px; cursor: pointer;
+}
+.tag button:hover { color: var(--danger); }
+
+details.keys { margin: 0 0 1.5rem; padding-left: 1rem; border-left: 3px solid var(--rule); }
+details.keys summary { padding: 0.35rem 0; font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
+details.keys .field { margin-top: 0.9rem; }
+
+.btn {
+  min-height: 2.9rem; padding: 0.75rem 1.5rem; color: var(--paper); background: var(--ink);
+  font: 600 1rem var(--serif); border: 0; border-radius: 6px; cursor: pointer;
+}
+.btn:hover { background: var(--route-ink); }
+.btn[disabled] { opacity: 0.55; cursor: progress; }
+
+.alert {
+  margin: 1.4rem 0 0; padding: 0.8rem 1rem; max-width: 36rem; color: var(--danger);
+  background: var(--danger-bg); border-left: 4px solid var(--danger); font-size: 0.975rem; line-height: 1.55;
+}
+.alert strong { display: block; }
+
+/* ---------- progress ---------- */
+.node.progress { padding: 0.25rem 0 1.5rem; }
+.node.progress::before { animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--route) 22%, transparent); } }
+.progress h2 { margin: 0 0 0.6rem; font-size: 1.0625rem; font-weight: 600; }
+.steps { margin: 0; padding: 0; list-style: none; }
+.steps li { position: relative; padding: 0.15rem 0 0.15rem 1.6rem; color: var(--slate); font-size: 0.975rem; }
+.steps li::before {
+  content: ""; position: absolute; left: 0.2rem; top: 0.62rem; width: 0.6rem; height: 0.6rem;
+  border-radius: 50%; border: 1.5px solid var(--edge);
+}
+.steps li.done { color: var(--ink); }
+.steps li.done::before { background: var(--route); border-color: var(--route); }
+.steps li.active { color: var(--ink); font-weight: 600; }
+.steps li.active::before { border-color: var(--route); background: var(--paper); }
+.progress .note { margin: 0.7rem 0 0; color: var(--slate); font-size: 0.875rem; max-width: 30rem; }
+
+/* ---------- answers ---------- */
+.q { margin: 0; font-size: 1.3rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.005em; }
+.repo { margin: 0.2rem 0 1rem; font: 400 0.875rem var(--mono); }
+.repo a { color: var(--slate); text-decoration: none; }
+.repo a:hover { color: var(--route-ink); text-decoration: underline; }
+
+.answer { max-width: 40rem; }
+.answer p, .answer ul, .answer ol, .answer pre { margin: 0 0 0.9rem; }
+.answer ul, .answer ol { padding-left: 1.3rem; }
+.answer li { margin-bottom: 0.25rem; }
+.answer code {
+  padding: 0.05rem 0.3rem; font: 400 0.86em var(--mono); background: var(--surface);
+  border: 1px solid var(--rule); border-radius: 3px;
+}
+.answer pre {
+  padding: 0.8rem 1rem; overflow-x: auto; background: var(--surface);
+  border: 1px solid var(--rule); border-radius: 6px; line-height: 1.5;
+}
+.answer pre code { padding: 0; font-size: 0.85rem; background: none; border: 0; }
+
+.block { margin-top: 1.5rem; }
+.block h3 { margin: 0 0 0.45rem; font-size: 0.9375rem; font-weight: 600; }
+.paths { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin: 0; padding: 0; list-style: none; }
+a.path {
+  padding: 0 0.15rem; color: var(--ink); font: 400 0.875rem/1.7 var(--mono); text-decoration: none;
+  background: linear-gradient(transparent 52%, var(--marker) 52%); word-break: break-all;
+}
+a.path:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.issue { margin-top: 1.5rem; padding: 0.15rem 0 0.15rem 1rem; border-left: 4px solid var(--marker-solid); max-width: 40rem; }
+.issue h3 { margin: 0 0 0.3rem; font-size: 0.9375rem; font-weight: 600; }
+.issue .title { font-weight: 600; color: var(--ink); text-decoration-color: var(--route); text-underline-offset: 3px; }
+.issue .num { font-family: var(--mono); font-weight: 400; color: var(--slate); margin-right: 0.35rem; }
+.issue p { margin: 0.3rem 0 0; color: var(--slate); font-size: 0.975rem; }
+
+.route ol { margin: 0.5rem 0 0; padding: 0; list-style: none; counter-reset: step; }
+.route li { position: relative; padding: 0 0 0.8rem 2.1rem; counter-increment: step; }
+.route li::before {
+  content: counter(step); position: absolute; left: 0; top: 0.1rem; width: 1.4rem; height: 1.4rem;
+  color: var(--route-ink); font: 500 0.75rem/1.2rem var(--mono); text-align: center;
+  background: var(--paper); border: 1.5px solid var(--route); border-radius: 50%;
+}
+.route li:not(:last-child)::after {
+  content: ""; position: absolute; left: calc(0.7rem - 1px); top: 1.55rem; bottom: 0.1rem; width: 2px; background: var(--rule);
+}
+
+/* ---------- footer ---------- */
+.foot { margin-top: 4rem; padding-top: 1.25rem; max-width: 38rem; color: var(--slate); font-size: 0.9375rem; border-top: 1px solid var(--rule); }
+.foot h2 { margin: 0 0 0.4rem; color: var(--ink); font-size: 0.9375rem; font-weight: 600; }
+.foot p { margin: 0 0 0.6rem; }
+.foot a { color: var(--route-ink); text-underline-offset: 3px; }
+
+@media (max-width: 30rem) {
+  :root { --rail: 1.9rem; --rx: 0.5rem; }
+  .node::before { width: 0.8125rem; height: 0.8125rem; left: calc(var(--rx) - var(--rail) - 0.40625rem); }
+  .btn { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="top">
+    <a class="brand" href="/">
+      <svg class="mark" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M16 8l-2.2 5.8L8 16l2.2-5.8z" fill="currentColor" stroke-linejoin="round"/></svg>
+      RepoCompass
+    </a>
+    <button class="link-btn" type="button" id="open-keys">Use your own key</button>
+  </header>
+
+  <main class="log">
+    <section class="node head" aria-labelledby="title">
+      <h1 id="title">Find your way around any open-source repo.</h1>
+      <p class="lede">Paste a public GitHub repository, then ask how it works or which good first issue fits your skills. Every answer points to the files it came from.</p>
+
+      <noscript><p class="alert">This page needs JavaScript. You can also call the API directly from <a href="/docs">/docs</a>.</p></noscript>
+
+      <form id="ask" novalidate>
+        <div class="field">
+          <label for="repo">Repository</label>
+          <input class="code-input" type="text" id="repo" name="repo" placeholder="github.com/owner/repo" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" aria-describedby="repo-hint">
+          <div class="chips" id="repo-chips" role="group" aria-label="Example repositories"></div>
+          <p class="hint" id="repo-hint">Public repositories only. Small and mid-size projects index fastest.</p>
+        </div>
+
+        <div class="field">
+          <label for="question">Your question</label>
+          <textarea id="question" name="question" maxlength="500" placeholder="Where are command-line options parsed?" aria-describedby="q-hint"></textarea>
+          <div class="chips starters" id="starters" role="group" aria-label="Question ideas">
+            <button type="button" class="chip" data-q="How is this project organized?">How is this project organized?</button>
+            <button type="button" class="chip" data-q="Where should a newcomer start reading?">Where should I start reading?</button>
+            <button type="button" class="chip" data-q="Which good first issue fits my skills, and which files should I read for it?">Which good first issue fits me?</button>
+          </div>
+          <p class="hint" id="q-hint">Press Ctrl+Enter to send.</p>
+        </div>
+
+        <div class="field">
+          <label for="skill-input">Your skills <span class="optional">(optional)</span></label>
+          <div class="tags" id="tags">
+            <input type="text" id="skill-input" placeholder="Type a skill, press Enter" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="skill-hint">
+          </div>
+          <p class="hint" id="skill-hint">Used to pick a matching issue.</p>
+        </div>
+
+        <details class="keys" id="keys">
+          <summary>Use your own API key</summary>
+          <p class="hint">The shared key has an hourly limit. Paste a free Gemini or Groq key to skip it. The key stays in this browser tab and is sent only with your questions. The server doesn't store it.</p>
+          <div class="field">
+            <label for="gemini-key">Gemini API key</label>
+            <input class="code-input" type="password" id="gemini-key" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="groq-key">Groq API key <span class="optional">(fallback)</span></label>
+            <input class="code-input" type="password" id="groq-key" autocomplete="off" spellcheck="false">
+          </div>
+        </details>
+
+        <button class="btn" type="submit" id="submit">Ask about this repo</button>
+        <div class="alert" id="error" role="alert" hidden></div>
+      </form>
+    </section>
+
+    <section class="node progress" id="progress" aria-live="polite" hidden>
+      <h2 id="progress-title"></h2>
+      <ol class="steps" id="steps"></ol>
+      <p class="note" id="progress-note"></p>
+    </section>
+
+    <div id="entries"></div>
+  </main>
+
+  <footer class="foot">
+    <h2>How answers are checked</h2>
+    <p>Search combines keyword matching with meaning-based matching over functions and classes, then merges both rankings. The language model only sees the code that search retrieved. Every file and issue shown here is checked against the repository and GitHub before it reaches you.</p>
+    <p><a href="/docs">API docs</a></p>
+  </footer>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const $ = (sel) => document.querySelector(sel);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Build DOM nodes one by one: everything from the server is inserted as plain text, never parsed as markup.
+  function el(tag, attrs = {}, ...kids) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue;
+      if (k === "class") node.className = v;
+      else if (k === "text") node.textContent = v;
+      else node.setAttribute(k, v === true ? "" : v);
+    }
+    for (const kid of kids.flat()) if (kid != null) node.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+    return node;
+  }
+
+  const store = {
+    get(k) { try { return sessionStorage.getItem(k) || ""; } catch { return ""; } },
+    set(k, v) { try { v ? sessionStorage.setItem(k, v) : sessionStorage.removeItem(k); } catch { /* storage can be blocked */ } },
+  };
+
+  const form = $("#ask"), repoInput = $("#repo"), qInput = $("#question"), submit = $("#submit");
+  const errorBox = $("#error"), progressEl = $("#progress"), entries = $("#entries");
+  const geminiKey = $("#gemini-key"), groqKey = $("#groq-key"), keysPanel = $("#keys");
+
+  /* ---------- repository input ---------- */
+  function parseRepo(input) {
+    // Accepts owner/repo, github.com/owner/repo, full URLs, .git suffixes and /tree/... paths.
+    const m = input.trim().match(/^(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?(?:[\/#?].*)?$/);
+    return m ? { owner: m[1], name: m[2] } : null;
+  }
+  const repoUrl = (r) => `https://github.com/${r.owner}/${r.name}`;
+  const fileUrl = (r, path) => `${repoUrl(r)}/blob/HEAD/${path.split("/").map(encodeURIComponent).join("/")}`;
+
+  function renderRepoChips(cached) {
+    const box = $("#repo-chips");
+    box.replaceChildren();
+    const examples = ["pallets/click", "psf/requests"].filter((x) => !cached.includes(x));
+    for (const name of cached) {
+      box.append(el("button", { type: "button", class: "chip", title: "Already indexed, so answers start right away", "data-repo": name },
+        el("span", { class: "dot", "aria-hidden": "true" }), name, el("span", { class: "sr-only" }, " (ready)")));
+    }
+    for (const name of examples) box.append(el("button", { type: "button", class: "chip", "data-repo": name, text: name }));
+  }
+  $("#repo-chips").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-repo]");
+    if (!btn) return;
+    repoInput.value = btn.dataset.repo;
+    qInput.focus();
+  });
+  $("#starters").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-q]");
+    if (!btn) return;
+    qInput.value = btn.dataset.q;
+    qInput.focus();
+  });
+
+  /* ---------- skills as tags ---------- */
+  const skills = [];
+  const skillInput = $("#skill-input");
+  function renderTags() {
+    document.querySelectorAll("#tags .tag").forEach((n) => n.remove());
+    skills.forEach((s, i) => {
+      const remove = el("button", { type: "button", "aria-label": `Remove ${s}`, text: "×" });
+      remove.addEventListener("click", () => { skills.splice(i, 1); renderTags(); skillInput.focus(); });
+      skillInput.before(el("span", { class: "tag" }, s, remove));
+    });
+  }
+  function addSkill(raw) {
+    const v = raw.trim().replace(/\s+/g, " ").slice(0, 40);
+    if (!v || skills.length >= 10 || skills.some((s) => s.toLowerCase() === v.toLowerCase())) return;
+    skills.push(v);
+    renderTags();
+  }
+  skillInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === ",") { e.preventDefault(); addSkill(skillInput.value); skillInput.value = ""; }
+    else if (e.key === "Backspace" && !skillInput.value && skills.length) { skills.pop(); renderTags(); }
+  });
+  skillInput.addEventListener("input", () => {
+    if (!skillInput.value.includes(",")) return;
+    const parts = skillInput.value.split(",");
+    skillInput.value = parts.pop();
+    parts.forEach(addSkill);
+  });
+  skillInput.addEventListener("blur", () => { addSkill(skillInput.value); skillInput.value = ""; });
+  $("#tags").addEventListener("click", (e) => { if (e.target === e.currentTarget) skillInput.focus(); });
+
+  /* ---------- API keys (this tab only) ---------- */
+  geminiKey.value = store.get("gemini_key");
+  groqKey.value = store.get("groq_key");
+  if (geminiKey.value || groqKey.value) keysPanel.open = true;
+  geminiKey.addEventListener("input", () => store.set("gemini_key", geminiKey.value.trim()));
+  groqKey.addEventListener("input", () => store.set("groq_key", groqKey.value.trim()));
+  $("#open-keys").addEventListener("click", () => {
+    keysPanel.open = true;
+    keysPanel.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+    geminiKey.focus({ preventScroll: true });
+  });
+
+  /* ---------- errors ---------- */
+  class UiError extends Error {
+    constructor(title, message, opts = {}) { super(message); this.title = title; this.openKeys = !!opts.openKeys; }
+  }
+  function showError(title, message, openKeys = false) {
+    errorBox.replaceChildren(el("strong", { text: title }), message);
+    errorBox.hidden = false;
+    if (openKeys) keysPanel.open = true;
+  }
+  const clearError = () => { errorBox.hidden = true; errorBox.replaceChildren(); };
+
+  function httpError(status, detail) {
+    switch (status) {
+      case 400: return new UiError("Check the repository link", "Use a public repository such as github.com/owner/repo.");
+      case 413: return new UiError("That repository is too large for this demo", detail || "Try a smaller project.");
+      case 422: return new UiError("Check your input", detail || "The question may be too short.");
+      case 429: return /key/i.test(detail)
+        ? new UiError("The shared quota is used up for this hour", "Add your own free Gemini or Groq key under “Use your own API key” and ask again.", { openKeys: true })
+        : new UiError("Hourly limit reached", detail || "Try again later.");
+      case 502: return new UiError("Couldn't reach that repository on GitHub", detail || "Check the name and try again.");
+      case 503: return new UiError("The language model isn't available right now", "The free tier may be rate-limited. Wait a minute and retry, or add your own free API key.", { openKeys: true });
+      default: return new UiError("Something went wrong", detail || `The server returned status ${status}.`);
+    }
+  }
+  async function api(path, { method = "GET", body, headers = {} } = {}) {
+    let res;
+    try {
+      res = await fetch(path, {
+        method,
+        headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...headers },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch {
+      throw new UiError("Couldn't reach the server", "Check your connection and try again.");
+    }
+    if (!res.ok) {
+      let detail = "";
+      try {
+        const j = await res.json();
+        detail = typeof j.detail === "string" ? j.detail : Array.isArray(j.detail) ? j.detail.map((d) => d.msg).join(" ") : "";
+      } catch { /* non-JSON error body */ }
+      throw httpError(res.status, detail);
+    }
+    return res.json();
+  }
+
+  /* ---------- progress ---------- */
+  const STEPS = [
+    ["cloning", "Cloning the repository"],
+    ["chunking", "Splitting files into functions and classes"],
+    ["issues", "Fetching open good first issues"],
+    ["embedding", "Building the search index"],
+    ["answering", "Writing the answer"],
+  ];
+  let activeSteps = [];
+  function showProgress(label, withIndexing) {
+    activeSteps = withIndexing ? STEPS : STEPS.slice(-1);
+    $("#progress-title").textContent = withIndexing ? `Indexing ${label}` : `Searching ${label}`;
+    $("#steps").replaceChildren(...activeSteps.map(([key, text]) => el("li", { "data-step": key, text })));
+    $("#progress-note").textContent = withIndexing ? "The first question about a repository takes a minute or two. After that it's cached." : "";
+    progressEl.hidden = false;
+    setStage(withIndexing ? "cloning" : "answering");
+  }
+  function setStage(stage) {
+    const key = stage === "queued" ? "cloning" : stage === "ready" ? "answering" : stage;
+    const idx = activeSteps.findIndex(([k]) => k === key);
+    document.querySelectorAll("#steps li").forEach((li, i) => {
+      li.classList.toggle("done", i < idx);
+      li.classList.toggle("active", i === idx);
+      if (i === idx) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+    });
+    if (stage === "queued") $("#progress-note").textContent = "Another repository is being indexed first. Yours is next.";
+  }
+
+  async function ensureIndexed(repo) {
+    let st = await api("/prepare", { method: "POST", body: { repo_url: repoUrl(repo) } });
+    showProgress(`${repo.owner}/${repo.name}`, st.state !== "ready");
+    const started = Date.now();
+    while (st.state !== "ready") {
+      if (st.state === "error") throw new UiError("Couldn't index that repository", st.error || "Try another repository.");
+      if (Date.now() - started > 10 * 60 * 1000) throw new UiError("Indexing is taking too long", "Try a smaller repository.");
+      setStage(st.stage);
+      await sleep(1500);
+      st = await api("/status?repo_url=" + encodeURIComponent(repoUrl(repo)));
+      if (st.state === "idle") st = await api("/prepare", { method: "POST", body: { repo_url: repoUrl(repo) } }); // server restarted
+    }
+    setStage("answering");
+  }
+
+  /* ---------- rendering an answer ---------- */
+  function inline(text) {
+    return text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/).filter(Boolean).map((part) => {
+      if (part.length > 2 && part.startsWith("`") && part.endsWith("`")) return el("code", { text: part.slice(1, -1) });
+      if (part.length > 4 && part.startsWith("**") && part.endsWith("**")) return el("strong", { text: part.slice(2, -2) });
+      return part;
+    });
+  }
+  function renderAnswer(text) {
+    const frag = document.createDocumentFragment();
+    text.replace(/\r\n?/g, "\n").split("```").forEach((seg, i) => {
+      if (i % 2 === 1) {
+        frag.append(el("pre", {}, el("code", { text: seg.replace(/^[\w+-]*\n/, "").replace(/\n$/, "") })));
+        return;
+      }
+      seg.trim().split(/\n{2,}/).forEach((block) => {
+        const lines = block.split("\n").filter((l) => l.trim());
+        if (!lines.length) return;
+        if (lines.every((l) => /^\s*[-*]\s+/.test(l))) {
+          frag.append(el("ul", {}, lines.map((l) => el("li", {}, inline(l.replace(/^\s*[-*]\s+/, ""))))));
+        } else if (lines.every((l) => /^\s*\d+[.)]\s+/.test(l))) {
+          frag.append(el("ol", {}, lines.map((l) => el("li", {}, inline(l.replace(/^\s*\d+[.)]\s+/, ""))))));
+        } else {
+          frag.append(el("p", {}, inline(lines.join(" "))));
+        }
+      });
+    });
+    return frag;
+  }
+
+  function safeGithubUrl(u) {
+    try { const x = new URL(u); return x.protocol === "https:" && x.hostname === "github.com" ? x.href : null; } catch { return null; }
+  }
+  const block = (title, body, cls = "") => el("section", { class: `block ${cls}`.trim() }, el("h3", { text: title }), body);
+
+  function renderEntry(repo, question, data) {
+    const entry = el("article", { class: "node entry" },
+      el("h2", { class: "q", text: question }),
+      el("p", { class: "repo" }, el("a", { href: repoUrl(repo), target: "_blank", rel: "noopener noreferrer", text: `${repo.owner}/${repo.name}` })),
+      el("div", { class: "answer" }, renderAnswer(data.answer)));
+
+    if (data.cited_files.length) {
+      entry.append(block("Files cited", el("ul", { class: "paths" }, data.cited_files.map((p) =>
+        el("li", {}, el("a", { class: "path", href: fileUrl(repo, p), target: "_blank", rel: "noopener noreferrer", text: p }))))));
+    }
+    const issue = data.recommended_issue;
+    if (issue) {
+      const href = safeGithubUrl(issue.url);
+      const title = href ? el("a", { class: "title", href, target: "_blank", rel: "noopener noreferrer", text: issue.title }) : el("span", { class: "title", text: issue.title });
+      entry.append(el("section", { class: "issue" },
+        el("h3", { text: "Suggested first issue" }),
+        el("div", {}, el("span", { class: "num", text: `#${issue.number}` }), title),
+        el("p", { text: issue.reason })));
+    }
+    if (data.files_to_read.length) {
+      entry.append(block("Read these next, in order", el("ol", {}, data.files_to_read.map((p) =>
+        el("li", {}, el("a", { class: "path", href: fileUrl(repo, p), target: "_blank", rel: "noopener noreferrer", text: p })))), "route"));
+    }
+    return entry;
+  }
+
+  /* ---------- submit ---------- */
+  function setBusy(busy) {
+    submit.disabled = busy;
+    submit.textContent = busy ? "Working…" : "Ask about this repo";
+    submit.setAttribute("aria-busy", String(busy));
+  }
+
+  async function onSubmit(e) {
+    e.preventDefault();
+    if (submit.disabled) return;
+    clearError();
+    const repo = parseRepo(repoInput.value);
+    if (!repo) { showError("Check the repository link", "Use a public repository such as github.com/owner/repo."); repoInput.focus(); return; }
+    const question = qInput.value.trim();
+    if (question.length < 3) { showError("Add a question", "Ask something about the repository, for example where a feature lives."); qInput.focus(); return; }
+    addSkill(skillInput.value); skillInput.value = "";
+
+    setBusy(true);
+    try {
+      await ensureIndexed(repo);
+      const headers = {};
+      if (geminiKey.value.trim()) headers["X-Gemini-Key"] = geminiKey.value.trim();
+      if (groqKey.value.trim()) headers["X-Groq-Key"] = groqKey.value.trim();
+      const data = await api("/ask", { method: "POST", headers, body: { repo_url: repoUrl(repo), question, skills } });
+      const entry = renderEntry(repo, question, data);
+      entries.prepend(entry);
+      while (entries.children.length > 20) entries.lastElementChild.remove();
+      entry.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+      refreshHealth();
+    } catch (err) {
+      if (err instanceof UiError) showError(err.title, err.message, err.openKeys);
+      else showError("Something went wrong", "Try again in a moment.");
+    } finally {
+      progressEl.hidden = true;
+      setBusy(false);
+    }
+  }
+  form.addEventListener("submit", onSubmit);
+  qInput.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) form.requestSubmit(); });
+
+  async function refreshHealth() {
+    try {
+      const res = await fetch("/health");
+      const j = await res.json();
+      renderRepoChips(Array.isArray(j.cached_repos) ? j.cached_repos : []);
+    } catch { renderRepoChips([]); }
+  }
+  refreshHealth();
+})();
+</script>
+</body>
+</html>

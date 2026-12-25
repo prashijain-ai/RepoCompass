@@ -1,0 +1,10 @@
+# Retrieval (Day 1) - free, CPU only
+numpy
+rank-bm25
+sentence-transformers
+
+# API (Day 2)
+fastapi
+uvicorn[standard]
+pydantic>=2
+# LLM and GitHub calls use the standard library (urllib), so there are no vendor SDKs to install.
