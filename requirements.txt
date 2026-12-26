@@ -8,3 +8,5 @@ fastapi
 uvicorn[standard]
 pydantic>=2
 # LLM and GitHub calls use the standard library (urllib), so there are no vendor SDKs to install.
+
+certifi

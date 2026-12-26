@@ -12,17 +12,20 @@ import json
 import logging
 import os
 import re
+import ssl
 import urllib.error
 import urllib.request
 from typing import Callable, TypeVar
 
+import certifi
 from pydantic import BaseModel, ValidationError
 
 log = logging.getLogger("RepoCompass.llm")
 
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
-GROQ_MODEL = os.environ.get("GROQ_MODEL", "llama-3.3-70b-versatile")
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
+GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
 TIMEOUT_SECONDS = 60
+_SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -44,12 +47,13 @@ def _post_json(url: str, payload: dict, headers: dict, timeout: int = TIMEOUT_SE
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with urllib.request.urlopen(req, timeout=timeout, context=_SSL_CONTEXT) as r:
             return json.load(r)
     except urllib.error.HTTPError as e:
-        raise ProviderError(f"HTTP {e.code}") from e
+        detail = e.read().decode("utf-8", errors="ignore")[:200]
+        raise ProviderError(f"HTTP {e.code}: {detail}") from e
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as e:
-        raise ProviderError(type(e).__name__) from e
+        raise ProviderError(f"{type(e).__name__}: {e}") from e
 
 
 def _call_gemini(key: str, system: str, user: str) -> str:
@@ -133,5 +137,5 @@ class LLMClient:
                     )
                     if attempt == 1:
                         errors.append(f"{name}: invalid JSON after retry")
-            log.warning("provider %s failed, trying next", name)
+            log.warning("provider %s failed (%s), trying next", name, errors[-1] if errors else "unknown")
         raise LLMUnavailable("; ".join(errors))
