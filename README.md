@@ -62,7 +62,15 @@ The included harness compares all three modes on identical repository commits, u
 - **Recall@5:** Average fraction of expected ground-truth files retrieved in the top 5.
 - **MRR (Mean Reciprocal Rank):** Average of 1 / rank of the first relevant file.
 
-Benchmark results have not been published yet.
+| Retrieval Mode | click Hit@5 | requests Hit@5 | Overall Hit@5 | Recall@5 | MRR |
+|---|---|---|---|---|---|
+| BM25 only (code-aware) | 5/8 | 5/8 | 10/16 (62%) | 0.59 | 0.45 |
+| Dense only (`all-MiniLM-L6-v2`) | 7/8 | 7/8 | 14/16 (88%) | 0.81 | 0.64 |
+| Hybrid (BM25 + dense, RRF) | 7/8 | 8/8 | **15/16 (94%)** | **0.91** | **0.69** |
+
+Measured on 16 AI-drafted, file-level questions across `pallets/click` and `psf/requests`. This is a small set, so treat differences of one or two questions as indicative only.
+
+**Where hybrid missed:** for "How can I run a command inside a test and capture what it prints?", it returned test and documentation files instead of `src/click/testing.py`.
 
 To run the benchmark, create your question files and then run:
 
