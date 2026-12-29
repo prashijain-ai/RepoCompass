@@ -10,9 +10,7 @@ pinned: false
 
 # 🧭 RepoCompass
 
-Codebase Q&A and good first issue navigator for any public GitHub repository, with verifiable file citations, anti-hallucination server checks, and a ₹0 inference stack.
-
-👉 **[Try the Live Demo on Hugging Face Spaces](https://huggingface.co/spaces/prashijain-ai/RepoCompass)**
+Codebase Q&A and good first issue navigator for any public GitHub repository, with server-checked file and issue references, running on free-tier LLM APIs.
 
 I built RepoCompass to solve the hardest bottleneck when contributing to open-source programs (such as GSoC, Outreachy, and Hacktoberfest): getting oriented in an unfamiliar codebase, knowing which issue fits your skills, and knowing which files to read first.
 
@@ -21,7 +19,7 @@ I built RepoCompass to solve the hardest bottleneck when contributing to open-so
 ## Key Engineering Highlights
 
 - **Code-Aware Hybrid Retrieval:** Combines a custom `snake_case`/`camelCase`-splitting BM25 tokenizer with dense CPU embeddings (`all-MiniLM-L6-v2`), merged via Reciprocal Rank Fusion (RRF, k = 60).
-- **Zero-Trust Server-Side Verification:** LLM outputs are validated against strict Pydantic schemas, while cited file paths, issue numbers, and reading roadmaps are cross-checked against actual repository files and live GitHub API metadata to eliminate fabricated references.
+- **Server-Side Verification:** LLM outputs are validated against strict Pydantic schemas, while cited file paths, issue numbers, and reading roadmaps are cross-checked against actual repository files and live GitHub API metadata to remove references that don't exist. This checks references, not whether the explanation itself is correct.
 - **Resilient Multi-Provider Fallback and Async Indexing:** Uses Gemini (primary) with automatic JSON-repair retry and Groq failover, paired with non-blocking background indexing (`POST /prepare` + `GET /status` polling) to avoid proxy timeouts.
 - **Reproducible Retrieval Ablation Harness:** Includes an offline evaluation pipeline measuring Hit@5, Recall@5, and MRR across BM25 only, dense only, and hybrid (RRF).
 
@@ -58,19 +56,15 @@ flowchart TD
 
 ## Retrieval Evaluation (Ablation Benchmark)
 
-Retrieval quality is benchmarked on held-out file-level questions written before inspecting retrieval outputs, comparing all three modes on identical repository commits.
+The included harness compares all three modes on identical repository commits, using file-level questions that should be written before inspecting retrieval outputs.
 
 - **Hit@5:** Share of queries where at least one ground-truth file appears in the top 5 retrieved chunks.
 - **Recall@5:** Average fraction of expected ground-truth files retrieved in the top 5.
 - **MRR (Mean Reciprocal Rank):** Average of 1 / rank of the first relevant file.
 
-| Retrieval Mode | Hit@5 | Recall@5 | MRR | Avg Latency (ms) |
-|---|---|---|---|---|
-| BM25 Only (Code-Aware) | Run eval to populate | — | — | — |
-| Dense Only (`all-MiniLM-L6-v2`) | Run eval to populate | — | — | — |
-| Hybrid (BM25 + Dense RRF) | Run eval to populate | — | — | — |
+Benchmark results have not been published yet.
 
-To reproduce the benchmark:
+To run the benchmark, create your question files and then run:
 
 ```bash
 python -m eval.run_eval eval/questions_repoA.json eval/questions_repoB.json
@@ -163,14 +157,16 @@ Pass your own free API key via the `X-Gemini-Key` or `X-Groq-Key` request header
 
 ---
 
-## Deploy on Hugging Face Spaces
+## Deploy on Hugging Face Spaces (Optional)
+
+> Docker Spaces on basic CPU hardware require a Hugging Face PRO subscription.
 
 1. Create a new Space with **SDK: Docker (Blank)** and visibility **Public**. The YAML block at the top of this README configures port 7860.
 2. Push this repository to your Space:
 
    ```bash
    git remote add space https://huggingface.co/spaces/prashijain-ai/RepoCompass
-   git push space main
+   git push --force space main   # replaces the new Space's starter files
    ```
 
 3. Under **Settings → Variables and secrets**, add `GEMINI_API_KEY` (and optionally `GROQ_API_KEY` and `GITHUB_TOKEN`) as **Secrets**.
@@ -224,7 +220,7 @@ python tests/test_prepare.py   # Background indexing lifecycle and static UI ser
 
 - AST function-level chunking is implemented for Python only; other languages use line-aligned text windows.
 - Retrieval is lexical and semantic rather than call-graph-based, so multi-hop queries spanning deep import chains can miss indirect callers.
-- Indexes are held in memory (capped at `MAX_CHUNKS`) and reset when free Hugging Face Spaces sleep.
+- Indexes are held in memory (capped at `MAX_CHUNKS`) and reset when the server restarts.
 
 ### Planned Upgrades (v2)
 
